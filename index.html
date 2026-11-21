@@ -141,6 +141,7 @@ const W = {
   wireBonus: 1.0,     // late and within one score
   otBonus: 1.5,       // overtime / extra innings
   upsetBonus: 1.5,    // underdog leading, scaled by how big a dog (dogScale) and game progress. 1.0 -> 1.5 Nov 21: Vandy (+13.5) leading ranked Florida at half was barely above a G5 3-0 game
+  cfpRace: 2.0,       // (added Nov 21) CFB only: max ctx swing from playoff/conference-title stakes (ESPN FPI odds). Positive only — most of 130+ teams have 0% CFP odds, so there's no "both eliminated" penalty like NFL/MLB
   liveQuality: 1.5,   // (added Nov 21) college only, LIVE games only: extra swing from quality01 on top of rankQuality, so big-name games in progress separate from small-conference games that are merely close
   playoff: 1.5,       // postseason game
   preseason: -3.0,    // exhibition game (ESPN season type 1) — starters often sit
@@ -179,8 +180,8 @@ const W = {
 // game in that sport. This is a judgment call, not pulled from any data source —
 // tune these numbers freely, they're just a starting point.
 const SPORTS = { // MLB interest lowered 0.1 -> -0.5 on Sept 26 (baseball moneylines always read close, so it needs a lower baseline)
-  nfl:  {name:'NFL', games:17,  path:'football/nfl/scoreboard',                       standingsPath:'football/nfl/standings', unit:8, spreadBased:true, periods:4, len:15, clockDown:true, interest:0.8},
-  cfb:  {name:'CFB',  path:'football/college-football/scoreboard?groups=80&limit=100', unit:8, spreadBased:true, periods:4, len:15, clockDown:true, interest:0.3, hasRanking:true, preCloseAt:21}, // interest was 0.6; lowered to -0.2 Sept 26 (CFB rated too high vs everything else); raised to 0.3 Nov 21 — MLB/NHL/CBB have since been lowered on their own, and live CFB was now rating too low (OSU trailing NEB at half = 6.0)
+  nfl:  {name:'NFL', games:17,  path:'football/nfl/scoreboard',                       standingsPath:'football/nfl/standings', fpiPath:'football/nfl/powerindex?region=us&lang=en', unit:8, spreadBased:true, periods:4, len:15, clockDown:true, interest:0.8},
+  cfb:  {name:'CFB',  path:'football/college-football/scoreboard?groups=80&limit=100', fpiPath:'football/college-football/powerindex?region=us&lang=en&limit=200', unit:8, spreadBased:true, periods:4, len:15, clockDown:true, interest:0.3, hasRanking:true, preCloseAt:21}, // interest was 0.6; lowered to -0.2 Sept 26 (CFB rated too high vs everything else); raised to 0.3 Nov 21 — MLB/NHL/CBB have since been lowered on their own, and live CFB was now rating too low (OSU trailing NEB at half = 6.0)
   mlb:  {name:'MLB', daily:true, games:162,  path:'baseball/mlb/scoreboard',                        standingsPath:'baseball/mlb/standings', unit:4, interest:-0.5, innings:9},
   nba:  {name:'NBA', daily:true, games:82,  path:'basketball/nba/scoreboard',                      standingsPath:'basketball/nba/standings', unit:3, closeAt:15, blowoutAt:[30,25], spreadBased:true, periods:4, len:12, clockDown:true, interest:0.5},
   nhl:  {name:'NHL', daily:true, games:84,  path:'hockey/nhl/scoreboard',                          standingsPath:'hockey/nhl/standings', unit:1, interest:-1.0, periods:3, len:20, clockDown:true}, // interest -0.1 -> -1.0 Oct 3: low national viewership (~546K avg regular season) + hockey moneylines always read close
@@ -324,7 +325,8 @@ const CFB_G5 = new Set([
 // ---------------------------------------------------------------------------
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/';
-const ESPN_STANDINGS = 'https://site.api.espn.com/apis/v2/sports/'; // exact-match 'playoffPercent' (not 'playoffSeed')
+const ESPN_STANDINGS = 'https://site.api.espn.com/apis/v2/sports/';
+const ESPN_FPI = 'https://site.api.espn.com/apis/fitt/v3/sports/'; // ESPN Football Power Index — has real playoff/division odds (Nov 21) // exact-match 'playoffPercent' (not 'playoffSeed')
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 let on = load();
 
@@ -494,6 +496,60 @@ async function loadStandings(key){
     // and early-season games-back math would hand out fake race boosts.
     raceCache[key] = key==='mlb' ? computeRaceTightness(j) : null;
   }catch(e){ standingsCache[key] = null; raceCache[key] = null; }
+  if(sp.fpiPath){
+    try{ const rf = await fetch(ESPN_FPI + sp.fpiPath); if(rf.ok) applyFpi(key, await rf.json()); }catch(e){}
+  }
+}
+
+// Nov 21: CFB playoff stakes from ESPN's college FPI — CFP odds (probmakeplayoffs) and
+// conference title odds (probwinconf), per team. Kept in its own cache because CFB has no
+// standings feed and must NOT get the NFL/MLB "both teams eliminated" penalty.
+let cfpCache; // undefined = not tried yet, null = failed, else {abbr:{cfp,conf}} as 0..1
+async function loadCfp(){
+  if(cfpCache!==undefined) return;
+  cfpCache = null;
+  try{
+    const r = await fetch(ESPN_FPI + SPORTS.cfb.fpiPath); if(!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    const cat = (j.categories||[]).find(c=>c.name==='fpi');
+    const iP = cat ? cat.names.indexOf('probmakeplayoffs') : -1, iC = cat ? cat.names.indexOf('probwinconf') : -1;
+    if(iP<0) return;
+    const map = {};
+    (j.teams||[]).forEach(t=>{
+      const ab = t.team && t.team.abbreviation;
+      const f = (t.categories||[]).find(c=>c.name==='fpi');
+      if(!ab || !f || !Array.isArray(f.values)) return;
+      const p = f.values[iP], c = iC>=0 ? f.values[iC] : null;
+      map[ab] = { cfp: typeof p==='number' ? p/100 : 0, conf: typeof c==='number' ? c/100 : 0 };
+    });
+    if(Object.keys(map).length) cfpCache = map;
+  }catch(e){ cfpCache = null; }
+}
+
+// Nov 21: ESPN's NFL standings have no playoffPercent, and the win% fallback in
+// rate() needs 20+ games (NFL teams play 17), so NFL games were getting NO playoff
+// signal at all. ESPN's FPI projections carry the real odds, same idea as MLB:
+//  - make-playoffs %  -> standings signal (peaks for teams near 50/50, penalty when both are dead)
+//  - win-division %   -> race signal (peaks when a division is a coin flip), only for
+//    teams with at least raceMinPlayoffPct playoff odds, so it's a seeding race between contenders
+function applyFpi(key, j){
+  const cat = (j.categories||[]).find(c=>c.name==='projections');
+  if(!cat || !Array.isArray(cat.names)) return false;
+  const iP = cat.names.indexOf('probmakeplayoffs'), iD = cat.names.indexOf('probwindiv');
+  if(iP<0) return false;
+  const map = {}, race = {};
+  (j.teams||[]).forEach(t=>{
+    const ab = t.team && t.team.abbreviation;
+    const p = (t.categories||[]).find(c=>c.name==='projections');
+    if(!ab || !p || !Array.isArray(p.values)) return;
+    const pm = p.values[iP], pd = iD>=0 ? p.values[iD] : null;
+    if(typeof pm!=='number') return;
+    map[ab] = clamp((pm/100 - 0.5)*2, -1, 1);
+    race[ab] = (pm/100 >= W.raceMinPlayoffPct && typeof pd==='number') ? clamp(1 - Math.abs(pd/100 - 0.5)/0.45, 0, 1) : 0;
+  });
+  if(!Object.keys(map).length) return false;
+  standingsCache[key] = map; raceCache[key] = race;
+  return true;
 }
 
 // Live division/wild-card race tightness, computed directly from the SAME
@@ -847,6 +903,23 @@ function rate(key, ev){
     if(Math.max(raceHome,raceAway)>=0.7) why.unshift('Postseason race');
   }
 
+  // CFB playoff/conference stakes (Nov 21) — see loadCfp. Per team, the bigger of:
+  // CFP-bubble tension (peaks at a 50% CFP chance) or conference-title tension
+  // (peaks at 50%, counts 60% as much, only once a team has 10%+ conference odds).
+  // One team playing for its season is enough (80/20 blend, same as the race above).
+  // Regular season only — bowl/CFP games are rated by W.playoff instead.
+  if(key==='cfb' && cfpCache && !isPost){
+    const tens = p => clamp(1 - Math.abs(p-0.5)/0.45, 0, 1);
+    const teamStake = ab => { const t = cfpCache[ab]; if(!t) return {v:0, cfp:0};
+      const cfp = tens(t.cfp), conf = t.conf>=0.10 ? 0.6*tens(t.conf) : 0;
+      return {v: Math.max(cfp, conf), cfp}; };
+    const sh = teamStake(home.team.abbreviation), sa = teamStake(away.team.abbreviation);
+    const game = 0.8*Math.max(sh.v, sa.v) + 0.2*Math.min(sh.v, sa.v);
+    ctx += game * W.cfpRace;
+    if(Math.max(sh.cfp, sa.cfp)>=0.6) why.unshift('CFP implications');
+    else if(game>=0.45) why.unshift('Conference race');
+  }
+
   let r, comp01, drama01;
   if(state==='pre'){
     let close = 0.5;
@@ -1109,7 +1182,7 @@ function renderWatchlist(games){
 async function refresh(){
   const list = document.getElementById('list');
   if(!on.length){ list.innerHTML='<div class="empty">Pick a sport above to see what\'s worth watching.</div>'; return; }
-  on.forEach(k=>{ loadStandings(k); }); // fire-and-forget, cached after first success/failure
+  on.forEach(k=>{ loadStandings(k); if(k==='cfb') loadCfp(); }); // fire-and-forget, cached after first success/failure
   const results = await Promise.all(on.map(async k=>{
     try{ const j = await fetchLeague(k); await fillPregameOdds(k, j.events||[]); return (j.events||[]).map(ev=>rate(k,ev)); }
     catch(e){ return [{err:k}]; }
