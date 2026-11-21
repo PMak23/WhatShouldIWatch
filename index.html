@@ -140,7 +140,8 @@ const W = {
   timeOT: 1.7,         // overtime / extra innings
   wireBonus: 1.0,     // late and within one score
   otBonus: 1.5,       // overtime / extra innings
-  upsetBonus: 1.0,    // underdog leading (plus up to +1 more for bigger dogs)
+  upsetBonus: 1.5,    // underdog leading, scaled by how big a dog (dogScale) and game progress. 1.0 -> 1.5 Nov 21: Vandy (+13.5) leading ranked Florida at half was barely above a G5 3-0 game
+  liveQuality: 1.5,   // (added Nov 21) college only, LIVE games only: extra swing from quality01 on top of rankQuality, so big-name games in progress separate from small-conference games that are merely close
   playoff: 1.5,       // postseason game
   preseason: -3.0,    // exhibition game (ESPN season type 1) — starters often sit
   seriesElim: 0.9,    // (was 0.5, raised Oct 7) ADDITIONAL, playoff series game where one team can be eliminated
@@ -179,7 +180,7 @@ const W = {
 // tune these numbers freely, they're just a starting point.
 const SPORTS = { // MLB interest lowered 0.1 -> -0.5 on Sept 26 (baseball moneylines always read close, so it needs a lower baseline)
   nfl:  {name:'NFL', games:17,  path:'football/nfl/scoreboard',                       standingsPath:'football/nfl/standings', unit:8, spreadBased:true, periods:4, len:15, clockDown:true, interest:0.8},
-  cfb:  {name:'CFB',  path:'football/college-football/scoreboard?groups=80&limit=100', unit:8, spreadBased:true, periods:4, len:15, clockDown:true, interest:-0.2, hasRanking:true, preCloseAt:21}, // interest was 0.6; lowered Sept 26 — CFB rated too high vs everything else
+  cfb:  {name:'CFB',  path:'football/college-football/scoreboard?groups=80&limit=100', unit:8, spreadBased:true, periods:4, len:15, clockDown:true, interest:0.3, hasRanking:true, preCloseAt:21}, // interest was 0.6; lowered to -0.2 Sept 26 (CFB rated too high vs everything else); raised to 0.3 Nov 21 — MLB/NHL/CBB have since been lowered on their own, and live CFB was now rating too low (OSU trailing NEB at half = 6.0)
   mlb:  {name:'MLB', daily:true, games:162,  path:'baseball/mlb/scoreboard',                        standingsPath:'baseball/mlb/standings', unit:4, interest:-0.5, innings:9},
   nba:  {name:'NBA', daily:true, games:82,  path:'basketball/nba/scoreboard',                      standingsPath:'basketball/nba/standings', unit:3, closeAt:15, blowoutAt:[30,25], spreadBased:true, periods:4, len:12, clockDown:true, interest:0.5},
   nhl:  {name:'NHL', daily:true, games:84,  path:'hockey/nhl/scoreboard',                          standingsPath:'hockey/nhl/standings', unit:1, interest:-1.0, periods:3, len:20, clockDown:true}, // interest -0.1 -> -1.0 Oct 3: low national viewership (~546K avg regular season) + hockey moneylines always read close
@@ -922,6 +923,10 @@ function rate(key, ev){
       }
     }
     if(upsetTension>0){ r += W.rankedTrailing*upsetTension; }
+    // Nov 21: who's playing matters more once a game is on — Ohio State trailing at half
+    // was rating barely above Army-ECU 3-0. Neutral at quality 0.5; added to r here so
+    // pregame ratings and the Importance display aren't touched.
+    if(sp.hasRanking && quality01!=null) r += (quality01 - 0.5) * W.liveQuality;
     // One upset tag at most (ratings above are unaffected — labels only):
     // halfway to late = 'Upset brewing' (underdog leading), late = 'Upset alert'
     // (underdog leading OR a ranked team in real upset danger). Nothing before halfway.
