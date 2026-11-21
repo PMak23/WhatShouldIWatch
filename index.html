@@ -958,7 +958,9 @@ function rate(key, ev){
       :           scaledLate  + (scaledEnd-scaledLate)*((f-LATE)/(1-LATE));
     r = W.liveBase + W.liveClose*close*timeMult;
     if(ot){ r += W.otBonus; why.unshift(sp.innings?'Extra innings':'Overtime'); }
-    else if(f>=LATE && margin<=sp.unit){ r += W.wireBonus; why.unshift('Down to the wire'); }
+    // Nov 21: no 'Down to the wire' tag on football/baseball — the clock plus the live
+    // situation line (possession, down & distance / outs & runners) already says it. Bonus still applies.
+    else if(f>=LATE && margin<=sp.unit){ r += W.wireBonus; if(!(key==='cfb' || key==='nfl' || sp.innings)) why.unshift('Down to the wire'); }
     else if(f>=0.5 && margin<=sp.unit){ why.unshift('One-score game'); } // halfway on; late = Down to the wire
     else if(sp.blowoutAt ? margin>=sp.blowoutAt[f<0.5?0:1] : close===0){ why.unshift('Blowout'); } // basketball: 30+ 1st half, 25+ 2nd half; others: 3+ scores
     const dogLeads = favHome!==null && margin>0 && ((favHome && as>hs) || (!favHome && hs>as));
@@ -1106,14 +1108,26 @@ function team(t, score, lead, state, hasBall){
 //   (outs/onFirst/onSecond/onThird). NOT verified live yet — MLB was in the offseason when this was
 //   written, so it shows only what's actually there and skips anything missing. Check on Opening Day.
 // Basketball/hockey: ESPN's scoreboard has no bonus or power-play info (only the last play), so nothing extra.
+const sitMemo = new Map(); // game id -> last known football situation, see liveSituation
 function liveSituation(g){
   const out = { ball:null, text:'' };
   if(g.state!=='in') return out;
   const c = g.ev.competitions[0], sit = c.situation || {}, sp = SPORTS[g.key];
   const isTeam = (cmp, id) => id!=null && (String(cmp.id)===String(id) || String(cmp.team && cmp.team.id)===String(id));
   if(g.key==='cfb' || g.key==='nfl'){
-    if(sit.possession!=null) out.ball = isTeam(g.home, sit.possession) ? 'home' : isTeam(g.away, sit.possession) ? 'away' : null;
-    if(sit.downDistanceText) out.text = sit.downDistanceText + (sit.isRedZone ? ' <span class="rz" title="Red zone">RZ</span>' : '');
+    // ESPN blanks possession/down for some games on some pulls (often during timeouts,
+    // reviews, TV breaks). Keep the last known values ONLY while the clock, period and
+    // score haven't moved since — if any of those change, a play happened, so drop it.
+    const snap = `${g.st.period}|${g.st.displayClock}|${g.hs}-${g.as}`;
+    const memo = sitMemo.get(g.ev.id);
+    let poss = sit.possession, dd = sit.downDistanceText, rz = sit.isRedZone;
+    if(memo && memo.snap===snap){
+      if(poss==null) poss = memo.poss;
+      if(!dd){ dd = memo.dd; rz = memo.rz; }
+    }
+    if(poss!=null || dd) sitMemo.set(g.ev.id, { snap, poss, dd, rz });
+    if(poss!=null) out.ball = isTeam(g.home, poss) ? 'home' : isTeam(g.away, poss) ? 'away' : null;
+    if(dd) out.text = dd + (rz ? ' <span class="rz" title="Red zone">RZ</span>' : '');
   } else if(sp.innings){
     const d = (g.st.type.shortDetail||'').toLowerCase();
     if(d.startsWith('top')) out.ball = 'away'; else if(d.startsWith('bot')) out.ball = 'home';
