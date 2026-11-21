@@ -183,7 +183,7 @@ const SPORTS = { // MLB interest lowered 0.1 -> -0.5 on Sept 26 (baseball moneyl
   mlb:  {name:'MLB', daily:true, games:162,  path:'baseball/mlb/scoreboard',                        standingsPath:'baseball/mlb/standings', unit:4, interest:-0.5, innings:9},
   nba:  {name:'NBA', daily:true, games:82,  path:'basketball/nba/scoreboard',                      standingsPath:'basketball/nba/standings', unit:3, closeAt:15, blowoutAt:[30,25], spreadBased:true, periods:4, len:12, clockDown:true, interest:0.5},
   nhl:  {name:'NHL', daily:true, games:84,  path:'hockey/nhl/scoreboard',                          standingsPath:'hockey/nhl/standings', unit:1, interest:-1.0, periods:3, len:20, clockDown:true}, // interest -0.1 -> -1.0 Oct 3: low national viewership (~546K avg regular season) + hockey moneylines always read close
-  cbb:  {name:'CBB', daily:true,  path:'basketball/mens-college-basketball/scoreboard?groups=50&limit=100', unit:3, closeAt:15, blowoutAt:[30,25], spreadBased:true, interest:0.3, periods:2, len:20, clockDown:true, hasRanking:true},
+  cbb:  {name:'CBB', daily:true,  path:'basketball/mens-college-basketball/scoreboard?groups=50&limit=100', unit:3, closeAt:15, blowoutAt:[30,25], spreadBased:true, interest:-0.4, periods:2, len:20, clockDown:true, hasRanking:true}, // interest 0.3 -> -0.4 Nov 21: November CBB draws far less than CFB; an Ivy/Patriot game on ESPN+ was outrating Big Ten CFB
   wnba: {name:'WNBA', daily:true, path:'basketball/wnba/scoreboard',                     standingsPath:'basketball/wnba/standings', unit:3, closeAt:15, blowoutAt:[30,25], spreadBased:true, interest:-0.3, periods:4, len:10, clockDown:true},
   mls:  {name:'MLS',  path:'soccer/usa.1/scoreboard',                        unit:1, interest:-0.4, periods:2, len:45, clockDown:false, liveScale:0.8}, // liveScale added Oct 10: a late 1-1 MLS game was rating 8.2, above ranked CFB. Draws are routine in soccer, so a tie late isn't the same drama as a tied football game
   epl:  {name:'EPL',  path:'soccer/eng.1/scoreboard',                        unit:1, interest:-0.2, periods:2, len:45, clockDown:false},
@@ -767,9 +767,14 @@ function rate(key, ev){
     // fall back to CFB conference tier when available (Michigan State-unranked
     // still reads as a real program; East Carolina-unranked doesn't) — or a flat
     // baseline for sports where we don't have that (CBB, for now).
-    const confTier = ab => key==='cfb' ? (CFB_POWER.has(ab) ? 0.7 : CFB_G5.has(ab) ? 0.25 : 0.3) : 0.3;
-    const toQ = (ab, r) => r<=25 ? 1-(r-1)*0.25/24 : confTier(ab);
-    quality01 = (toQ(home.team.abbreviation, rk(home)) + toQ(away.team.abbreviation, rk(away))) / 2;
+    // Nov 21: CBB now tiered by ESPN's conferenceId too (no team-code list to maintain).
+    // Power = ACC 2, Big East 4, Big Ten 7, Big 12 8, SEC 23. Solid mid-majors =
+    // A-10 3, MVC 18, Pac-12 21, WCC 29, MWC 44, American 62. Everyone else is low-major.
+    const CBB_POWER_CONF = new Set(['2','4','7','8','23']), CBB_MID_CONF = new Set(['3','18','21','29','44','62']);
+    const cbbTier = t => { const cid = String(t.conferenceId||''); return CBB_POWER_CONF.has(cid) ? 0.45 : CBB_MID_CONF.has(cid) ? 0.3 : 0.15; };
+    const confTier = t => key==='cfb' ? (CFB_POWER.has(t.abbreviation) ? 0.7 : CFB_G5.has(t.abbreviation) ? 0.25 : 0.3) : key==='cbb' ? cbbTier(t) : 0.3;
+    const toQ = (t, r) => r<=25 ? 1-(r-1)*0.25/24 : confTier(t);
+    quality01 = (toQ(home.team, rk(home)) + toQ(away.team, rk(away))) / 2;
     // Who's playing now counts toward Importance and the rating itself (pregame
     // and live), not just the ceiling. 0.5 = neutral; ranked Power teams push up,
     // G5/unranked-small pairings push down. (Sports with a TEAM_QUALITY list
