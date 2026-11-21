@@ -1140,12 +1140,18 @@ function trackHeat(games){
     if(g.err || g.state!=='in') return;
     const id = g.ev.id; live.add(id);
     const h = (heatHist[id] = (heatHist[id]||[]).filter(([t])=>now-t<=HEAT_KEEP));
-    if(!h.length || now - h[h.length-1][0] >= 60e3) h.push([now, g.r]);
+    // Save a sample once a minute, or right away when the rating moves, so a quick
+    // score-and-answer still registers as a peak.
+    if(!h.length || now - h[h.length-1][0] >= 60e3 || h[h.length-1][1]!==g.r) h.push([now, g.r]);
     // Baseline: the sample closest to 15 min ago, anywhere 10-20 min old (a strict
     // 15:00 cutoff dropped the backfilled sample a few seconds after it was saved).
     let base = null;
     h.forEach(s=>{ const age = now-s[0]; if(age>=HEAT_MIN_AGE && (!base || Math.abs(age-HEAT_LOOKBACK) < Math.abs(now-base[0]-HEAT_LOOKBACK))) base = s; });
-    if(base && g.r>=HEAT_FLOOR && g.r-base[1]>=HEAT_MIN){ // only games worth turning on (6.0+)
+    // Cooling off (Nov 21): if it's dropped HEAT_MIN or more from its high since the
+    // baseline, it's not heating up anymore — e.g. trailing team scores to make it a
+    // one-score game, then the leader answers to go back up two scores.
+    const peak = base ? Math.max(g.r, ...h.filter(s=>s[0]>base[0]).map(s=>s[1])) : g.r;
+    if(base && g.r>=HEAT_FLOOR && g.r-base[1]>=HEAT_MIN && peak-g.r<HEAT_MIN){ // only games worth turning on (6.0+)
       g.heat = { delta: g.r-base[1], mins: Math.round((now-base[0])/60e3) };
     }
   });
