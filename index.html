@@ -70,6 +70,8 @@
   .teams span{white-space:nowrap}
   .teams .lead{color:var(--ink)} .teams .trail{color:var(--ink-2)}
   .teams .rank{font-size:12px;font-weight:600;color:var(--ink-3);margin-right:3px}
+  .teams .ball{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warm);margin-left:6px;vertical-align:middle;position:relative;top:-1px}
+  .status .sit{color:var(--ink-2)} .status .rz{color:var(--hot);font-weight:700}
   .status{font-size:13px;color:var(--ink-2);margin-top:2px}
   .status b{font-weight:700;color:var(--ink)}
   .nets{margin-top:2px}
@@ -1092,15 +1094,42 @@ function lineText(o, key, home, away){
   return (line || ml) ? { line, ml } : null;
 }
 function cls(r){ return r>=8.5?'r-hot':r>=7?'r-warm':r>=5?'r-mild':'r-cool'; }
-function team(t, score, lead, state){
+function team(t, score, lead, state, hasBall){
   const rk = t.curatedRank&&t.curatedRank.current<26 ? `<span class="rank">${t.curatedRank.current}</span>` : '';
   const s = state==='pre' ? '' : ` ${score}`;
-  return `<span class="${lead?'lead':'trail'}">${rk}${t.team.abbreviation}${s}</span>`;
+  const dot = hasBall ? '<i class="ball" title="Has the ball / at bat"></i>' : '';
+  return `<span class="${lead?'lead':'trail'}">${rk}${t.team.abbreviation}${s}${dot}</span>`;
+}
+// Live situation (Nov 21) — display only, never touches ratings.
+// Football: ESPN's scoreboard 'situation' has possession (team id) + down & distance (verified live on CFB).
+// Baseball: batting team comes from Top/Bot in the status; outs + runners from 'situation'
+//   (outs/onFirst/onSecond/onThird). NOT verified live yet — MLB was in the offseason when this was
+//   written, so it shows only what's actually there and skips anything missing. Check on Opening Day.
+// Basketball/hockey: ESPN's scoreboard has no bonus or power-play info (only the last play), so nothing extra.
+function liveSituation(g){
+  const out = { ball:null, text:'' };
+  if(g.state!=='in') return out;
+  const c = g.ev.competitions[0], sit = c.situation || {}, sp = SPORTS[g.key];
+  const isTeam = (cmp, id) => id!=null && (String(cmp.id)===String(id) || String(cmp.team && cmp.team.id)===String(id));
+  if(g.key==='cfb' || g.key==='nfl'){
+    if(sit.possession!=null) out.ball = isTeam(g.home, sit.possession) ? 'home' : isTeam(g.away, sit.possession) ? 'away' : null;
+    if(sit.downDistanceText) out.text = sit.downDistanceText + (sit.isRedZone ? ' <span class="rz" title="Red zone">RZ</span>' : '');
+  } else if(sp.innings){
+    const d = (g.st.type.shortDetail||'').toLowerCase();
+    if(d.startsWith('top')) out.ball = 'away'; else if(d.startsWith('bot')) out.ball = 'home';
+    if(out.ball && typeof sit.outs==='number'){
+      const on = [sit.onFirst && '1st', sit.onSecond && '2nd', sit.onThird && '3rd'].filter(Boolean);
+      const bases = on.length===3 ? 'Bases loaded' : on.length===0 ? 'Bases empty' : (on.length===1 ? 'Runner on ' : 'Runners on ') + on.join(' & ');
+      out.text = `${sit.outs} Out${sit.outs===1?'':'s'}, ${bases}`;
+    }
+  }
+  return out;
 }
 function statusText(g){
   const d = new Date(g.ev.date);
   if(g.state==='pre') return d.toLocaleDateString([], {weekday:'short'}) + ' ' + d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
-  return `<b>${g.st.type.shortDetail}</b>`;
+  const sit = liveSituation(g);
+  return `<b>${g.st.type.shortDetail}</b>${sit.text ? ` · <span class="sit">${sit.text}</span>` : ''}`;
 }
 function card(g){
   const label = g.state==='pre' ? 'upcoming' : g.state==='in' ? 'live' : 'final';
@@ -1112,7 +1141,7 @@ function card(g){
     <button class="star${isWatched?' on':''}" data-star-id="${g.ev.id}" aria-label="Track this game">${isWatched?'★':'☆'}</button>
     <div class="rating ${cls(g.r)}">${g.r.toFixed(1)}<small>${SPORTS[g.key].name}</small></div>
     <div>
-      <div class="teams">${team(g.away,g.as,g.as>=g.hs,g.state)}${team(g.home,g.hs,g.hs>=g.as,g.state)}</div>
+      <div class="teams">${(()=>{ const b = liveSituation(g).ball; return team(g.away,g.as,g.as>=g.hs,g.state,b==='away') + team(g.home,g.hs,g.hs>=g.as,g.state,b==='home'); })()}</div>
       <div class="status">${statusText(g)}</div>
       ${g.heat?`<div class="heat"><span class="heat-pill">Heating up 🔥</span>+${g.heat.delta.toFixed(1)} in the last ${g.heat.mins} min</div>`:''}
       ${netLines?`<div class="nets">${netLines}</div>`:''}
