@@ -74,6 +74,8 @@
   .status b{font-weight:700;color:var(--ink)}
   .nets{margin-top:2px}
   .line{font-size:12px;color:var(--ink-3);margin-top:2px}
+  .heat{font-size:12px;color:var(--hot);margin-top:4px;display:flex;align-items:center;gap:8px;font-weight:600}
+  .heat-pill{background:rgba(255,77,61,.15);border:1px solid rgba(255,77,61,.45);border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
   .net-nat{font-size:13px;font-weight:700;color:var(--ink)}
   .net-loc{font-size:12px;color:var(--ink-3)}
   .why{font-size:13px;color:var(--ink-3);margin-top:2px;display:flex;justify-content:space-between;align-items:center}
@@ -1112,12 +1114,104 @@ function card(g){
     <div>
       <div class="teams">${team(g.away,g.as,g.as>=g.hs,g.state)}${team(g.home,g.hs,g.hs>=g.as,g.state)}</div>
       <div class="status">${statusText(g)}</div>
+      ${g.heat?`<div class="heat"><span class="heat-pill">Heating up 🔥</span>+${g.heat.delta.toFixed(1)} in the last ${g.heat.mins} min</div>`:''}
       ${netLines?`<div class="nets">${netLines}</div>`:''}
       ${g.why.length?`<div class="why">${g.why.join(', ')}<span class="chevron">${isOpen?'▲':'▼'}</span></div>`:`<div class="why">&nbsp;<span class="chevron">${isOpen?'▲':'▼'}</span></div>`}
       ${g.line && g.line.line?`<div class="line">Pregame line: ${g.line.line}</div>`:''}
       ${g.line && g.line.ml?`<div class="line">ML: ${g.line.ml}</div>`:''}
       <div class="breakdown">${sub('Competitiveness',g.comp)}${sub('Importance',g.stakes)}${sub('Drama',g.drama)}</div>
     </div></div>`;
+}
+
+// "Heating up" (Nov 21): display only — never changes a rating. A live game gets the
+// red tag when it's up HEAT_MIN or more versus where it stood ~15 min ago.
+// Where "15 min ago" comes from:
+//  1) seedHeat(): the first time the app sees a live game, it pulls ESPN's play-by-play
+//     once, finds the game state (score, period, clock) as of 15 min ago, and re-runs
+//     rate() on it — so the tag works the moment you open the app.
+//  2) After that, each refresh saves a sample (max one a minute, kept in localStorage).
+// Baseline must be 10+ min old so a brand-new sample can't trigger it.
+const HEAT_FLOOR = 6.0, HEAT_MIN = 1.0, HEAT_LOOKBACK = 15*60e3, HEAT_MIN_AGE = 10*60e3, HEAT_KEEP = 20*60e3;
+let heatHist = {};
+try{ heatHist = JSON.parse(localStorage.getItem('whatsOn.heatHist')||'{}') || {}; }catch(e){ heatHist = {}; }
+function trackHeat(games){
+  const now = Date.now(), live = new Set();
+  games.forEach(g=>{
+    if(g.err || g.state!=='in') return;
+    const id = g.ev.id; live.add(id);
+    const h = (heatHist[id] = (heatHist[id]||[]).filter(([t])=>now-t<=HEAT_KEEP));
+    if(!h.length || now - h[h.length-1][0] >= 60e3) h.push([now, g.r]);
+    // Baseline: the sample closest to 15 min ago, anywhere 10-20 min old (a strict
+    // 15:00 cutoff dropped the backfilled sample a few seconds after it was saved).
+    let base = null;
+    h.forEach(s=>{ const age = now-s[0]; if(age>=HEAT_MIN_AGE && (!base || Math.abs(age-HEAT_LOOKBACK) < Math.abs(now-base[0]-HEAT_LOOKBACK))) base = s; });
+    if(base && g.r>=HEAT_FLOOR && g.r-base[1]>=HEAT_MIN){ // only games worth turning on (6.0+)
+      g.heat = { delta: g.r-base[1], mins: Math.round((now-base[0])/60e3) };
+    }
+  });
+  Object.keys(heatHist).forEach(id=>{ if(!live.has(id)) delete heatHist[id]; });
+  try{ localStorage.setItem('whatsOn.heatHist', JSON.stringify(heatHist)); }catch(e){}
+}
+
+// Game state at time T from a summary response. Returns {period, clock, hs, as} or null.
+function pastState(j, g, T){
+  const sp = SPORTS[g.key];
+  const ts = x => Date.parse(x && x.wallclock);
+  let plays = Array.isArray(j.plays) ? j.plays : [];
+  if(!plays.length && j.drives){
+    (j.drives.previous||[]).forEach(d=>plays = plays.concat(d.plays||[]));
+    if(j.drives.current) plays = plays.concat(j.drives.current.plays||[]);
+  }
+  plays = plays.filter(p=>!isNaN(ts(p)) && p.period && p.clock).sort((a,b)=>ts(a)-ts(b));
+  if(plays.length){
+    let last = null; for(const p of plays){ if(ts(p)<=T) last = p; else break; }
+    if(!last || typeof last.homeScore!=='number' || typeof last.awayScore!=='number') return null;
+    let clock = last.clock.displayValue || '';
+    if(g.key==='nhl'){ // NHL play clocks count UP; the scoreboard (and progress()) counts down
+      const m = /(\d+):(\d+)/.exec(clock); if(!m) return null;
+      const left = Math.max(0, sp.len*60 - (+m[1]*60 + +m[2]));
+      clock = Math.floor(left/60) + ':' + String(left%60).padStart(2,'0');
+    }
+    return { period: last.period.number, clock, hs: last.homeScore, as: last.awayScore };
+  }
+  // Soccer: no play list — rebuild from goal events (team + wallclock) and the match clock.
+  const ke = (Array.isArray(j.keyEvents) ? j.keyEvents : []).filter(k=>!isNaN(ts(k))).sort((a,b)=>ts(a)-ts(b));
+  if(!ke.length) return null;
+  const goals = ke.filter(k=>k.scoringPlay && !k.shootout);
+  if(goals.some(k=>/own/i.test((k.type&&k.type.type)||'') || !k.team)) return null; // own goals: team credit is ambiguous, skip
+  const before = ke.filter(k=>ts(k)<=T); if(!before.length) return null;
+  const ref = before[before.length-1];
+  const per = (ref.period && ref.period.number) || 1;
+  const est = ((ref.clock && ref.clock.value) || 0)/60 + (T - ts(ref))/60000;
+  const minute = Math.floor(Math.min(est, per===1 ? 47 : 95));
+  let hs = 0, as = 0;
+  goals.filter(k=>ts(k)<=T).forEach(k=>{ if(String(k.team.id)===String(g.home.id)) hs++; else if(String(k.team.id)===String(g.away.id)) as++; });
+  return { period: per, clock: minute + "'", hs, as };
+}
+const heatSeeded = new Set(); // one play-by-play pull per game per session
+async function seedHeat(games){
+  const now = Date.now(), T = now - HEAT_LOOKBACK;
+  const need = games.filter(g=>!g.err && g.state==='in' && !heatSeeded.has(g.ev.id)
+    && !(heatHist[g.ev.id]||[]).some(([t])=>now-t>=HEAT_MIN_AGE));
+  if(!need.length) return false;
+  let added = false;
+  await Promise.all(need.map(async g=>{
+    heatSeeded.add(g.ev.id);
+    try{
+      const base = SPORTS[g.key].path.split('?')[0].replace(/scoreboard$/, 'summary');
+      const j = await fetchEspn(base + '?event=' + g.ev.id);
+      const past = pastState(j, g, T);
+      if(!past) return;
+      const clone = JSON.parse(JSON.stringify(g.ev)), c = clone.competitions[0];
+      c.competitors.forEach(x=>{ x.score = String(x.homeAway==='home' ? past.hs : past.as); });
+      c.status.period = past.period; c.status.displayClock = past.clock;
+      const r = rate(g.key, clone).r;
+      if(typeof r!=='number' || isNaN(r)) return;
+      const h = (heatHist[g.ev.id] = (heatHist[g.ev.id]||[]).filter(([t])=>t>T));
+      h.unshift([T, r]); added = true;
+    }catch(e){}
+  }));
+  return added;
 }
 
 let timer=null;
@@ -1188,7 +1282,11 @@ async function refresh(){
     catch(e){ return [{err:k}]; }
   }));
   lastGames = results.flat();
+  trackHeat(lastGames);
   renderList(lastGames);
+  // First look at a live game: backfill its 15-min-ago rating from play-by-play, then re-render.
+  const games = lastGames;
+  seedHeat(games).then(added=>{ if(added && games===lastGames){ trackHeat(games); renderList(games); } });
 }
 let mobileTab = 'all';
 function renderMobileTabs(){
