@@ -81,7 +81,7 @@
   .net-nat{font-size:13px;font-weight:700;color:var(--ink)}
   .net-loc{font-size:12px;color:var(--ink-3)}
   .why{font-size:13px;color:var(--ink-3);margin-top:2px;display:flex;justify-content:space-between;align-items:center}
-  .chevron{font-size:10px;color:var(--ink-3);opacity:.6;margin-left:8px}
+  .chevron{position:absolute;right:13px;bottom:10px;font-size:10px;color:var(--ink-3);opacity:.6} /* Nov 21: card corner, so a game with no tags doesn't get an empty row */
   .breakdown{display:none;gap:16px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
   .game.expanded .breakdown{display:flex}
   .subscore{display:flex;flex-direction:column;gap:2px}
@@ -1153,13 +1153,14 @@ function card(g){
   const sub = (label,val) => `<div class="subscore"><span>${label}</span><b>${val.toFixed(1)}</b></div>`;
   return `<div class="game ${g.state}${isOpen?' expanded':''}" data-id="${g.ev.id}">
     <button class="star${isWatched?' on':''}" data-star-id="${g.ev.id}" aria-label="Track this game">${isWatched?'★':'☆'}</button>
+    <span class="chevron">${isOpen?'▲':'▼'}</span>
     <div class="rating ${cls(g.r)}">${g.r.toFixed(1)}<small>${SPORTS[g.key].name}</small></div>
     <div>
       <div class="teams">${(()=>{ const b = liveSituation(g).ball; return team(g.away,g.as,g.as>=g.hs,g.state,b==='away') + team(g.home,g.hs,g.hs>=g.as,g.state,b==='home'); })()}</div>
       <div class="status">${statusText(g)}</div>
       ${g.heat?`<div class="heat"><span class="heat-pill">Heating up 🔥</span>+${g.heat.delta.toFixed(1)} in the last ${g.heat.mins} min</div>`:''}
       ${netLines?`<div class="nets">${netLines}</div>`:''}
-      ${g.why.length?`<div class="why">${g.why.join(', ')}<span class="chevron">${isOpen?'▲':'▼'}</span></div>`:`<div class="why">&nbsp;<span class="chevron">${isOpen?'▲':'▼'}</span></div>`}
+      ${g.why.length?`<div class="why">${g.why.join(', ')}</div>`:''}
       ${g.line && g.line.line?`<div class="line">Pregame line: ${g.line.line}</div>`:''}
       ${g.line && g.line.ml?`<div class="line">ML: ${g.line.ml}</div>`:''}
       <div class="breakdown">${sub('Competitiveness',g.comp)}${sub('Importance',g.stakes)}${sub('Drama',g.drama)}</div>
