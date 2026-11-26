@@ -448,9 +448,16 @@ async function fetchLeague(key){
     paths.push(sp.path + (sp.path.includes('?') ? '&' : '?') + 'dates=' + ymd);
   }
   const results = await Promise.all(paths.map(fetchEspn));
+  // Offseason fix (Nov 26): when a league has no games, ESPN's default scoreboard
+  // keeps returning its LAST game (e.g. World Series Game 7, WNBA Finals) as 'post',
+  // so it sat under Final for weeks. Drop finals older than 36 hours for daily
+  // leagues, 6 days for weekly ones (keeps a Thursday NFL final through Monday).
+  const maxAge = (sp.daily ? 36 : 6*24) * 3600e3, now = Date.now();
+  const stale = ev => ev.status && ev.status.type && ev.status.type.state === 'post'
+    && (now - new Date(ev.date).getTime()) > maxAge;
   const seen = new Set(), events = [];
   results.forEach(r => (r.events||[]).forEach(ev => {
-    if(!seen.has(ev.id)){ seen.add(ev.id); events.push(ev); }
+    if(!seen.has(ev.id) && !stale(ev)){ seen.add(ev.id); events.push(ev); }
   }));
   return { events };
 }
