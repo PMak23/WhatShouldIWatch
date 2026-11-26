@@ -196,55 +196,48 @@ const SPORTS = { // MLB interest lowered 0.1 -> -0.5 on Sept 26 (baseball moneyl
 };
 const DEFAULT_ON = ['nfl','cfb','mlb'];
 
-// Update this by hand once a week. Week 12 (Nov 20-21, 2026) comes straight from
-// Covers' "Top 25 Predictions: Watchability Ratings" (updated Nov 19) — its X/5 rating is used as-is.
+// Update this by hand once a week. Week 13 (Nov 26-28, 2026, rivalry week) comes straight from
+// Covers' "Top 25 Predictions: Watchability Ratings" (updated Nov 26) — its X/5 rating is used as-is.
 // Key = both teams' abbreviations AS SHOWN IN THIS APP, sorted alphabetically,
 // joined with a dash, so it doesn't matter who's home/away.
 // Scale: 5 = must-watch, 3 = average (no effect), 1 = skip it.
 // Keys = both ESPN abbreviations, sorted A-Z, joined by '-'. Use ESPN's exact codes
 // (TA&M not TXAM, MIZ not MIZZ, NCSU not NCST, IU/NU, BOIS) or the entry silently does nothing.
 const WATCHABILITY = {
-  'LSU-TENN':  5,   // LSU at Tennessee
-  'SC-UGA':    4,   // Georgia at South Carolina
-  'NEB-OSU':   4,   // Ohio State at Nebraska
-  'ND-SMU':    3,   // SMU at Notre Dame
-  'MIZ-UK':    3,   // Kentucky at Missouri
-  'HOU-WVU':   3,   // Houston at West Virginia
-  'BAY-TTU':   3,   // Texas Tech at Baylor
-  'MICH-UCLA': 3,   // UCLA at Michigan
-  'IU-WASH':   3,   // Indiana at Washington
-  'OU-TA&M':   3,   // Texas A&M at Oklahoma
-  'ILL-IOWA':  2,   // Iowa at Illinois
-  'MIA-VT':    2,   // Virginia Tech at Miami
-  'BOIS-SDSU': 2,   // San Diego State at Boise State
-  'ARK-TEX':   2,   // Arkansas at Texas
-  'MD-USC':    2,   // Maryland at USC
-  'FLA-VAN':   2,   // Vanderbilt at Florida
-  'LOU-PITT':  2,   // Pitt at Louisville
-  'BYU-KU':    2,   // BYU at Kansas
-  'ARIZ-KSU':  2,   // Arizona at Kansas State
-  'TCU-UTAH':  2,   // Utah at TCU
-  'MSU-ORE':   2,   // Oregon at Michigan State (Fri)
-  'GT-WAKE':   1,   // Wake Forest at Georgia Tech
-  'MISS-WOF':  1,   // Wofford at Ole Miss
-  'ALA-UTC':   1,   // Chattanooga at Alabama
+  'MICH-OSU':  5,   // Michigan vs Ohio State
+  'ALA-AUB':   5,   // Auburn at Alabama
+  'ORE-WASH':  5,   // Oregon at Washington
+  'UCLA-USC':  4,   // UCLA at USC
+  'IOWA-NEB':  4,   // Nebraska at Iowa (Fri)
+  'LOU-UK':    4,   // Kentucky at Louisville
+  'MIZ-OU':    4,   // Missouri at Oklahoma
+  'MISS-MSST': 3,   // Ole Miss at Mississippi State (Fri)
+  'DUKE-WAKE': 3,   // Wake Forest at Duke
+  'ARIZ-ASU':  3,   // Arizona at Arizona State
+  'FLA-FSU':   3,   // Florida State at Florida (Fri)
+  'BAY-HOU':   3,   // Houston at Baylor
+  'BYU-CIN':   3,   // BYU at Cincinnati
+  'TCU-TTU':   2,   // Texas Tech at TCU (Thu)
+  'TA&M-TEX':  2,   // Texas A&M at Texas (Fri)
+  'TENN-VAN':  2,   // Vanderbilt at Tennessee
+  'GT-UGA':    2,   // Georgia at Georgia Tech
+  'IU-PUR':    1,   // Indiana at Purdue
+  'UTAH-WVU':  1,   // Utah at West Virginia (Fri)
+  'ND-SYR':    1,   // Syracuse at Notre Dame
+  'BC-MIA':    1,   // Miami at Boston College
 };
 
 // College basketball version of the list above, CBB games only. No outlet rates CBB
-// games 1-5, so this is built from expert must-watch lists (Nov 5, 2026): CBB Review's
-// 100 November games, Yahoo's top November nonconference games, Forbes' 5 games to watch,
-// The Big Big East Blog's top 10. On 3+ lists = 5, on 2 lists = 4, on 1 list = left off (neutral).
-// Covers November only. Refresh weekly; remove games once played (pruned Nov 12). Same key rules (ESPN codes, A-Z).
+// games 1-5, so this is built from expert must-watch lists. Rebuilt Nov 26, 2026 from: Forbes/Yahoo
+// (Tim Casey) 5 nonconference games, Babcock Hoops' 5 must-watch, The Big Big East Blog's top 10, plus the
+// lists used Nov 5 (CBB Review's 100 November games, Yahoo's top November games). On 3+ lists = 5,
+// on 2 lists = 4, on 1 list = left off (neutral). Covers through Dec 6. Refresh weekly; remove games once played. Same key rules (ESPN codes, A-Z).
 const CBB_WATCHABILITY = {
-  'MSU-TENN':  5,   // Michigan State at Tennessee, Tue 11/17 — 3 lists
-  'CONN-DUKE': 5,   // UConn vs Duke, Wed 11/25 (Las Vegas) — 3 lists
   'KU-VILL':   5,   // Villanova at Kansas, Fri 11/27 — 3 lists
-  'ALA-HALL':  4,   // Seton Hall at Alabama, Fri 11/13
-  'MARQ-MIZ':  4,   // Marquette vs Missouri, Sun 11/15 (Chicago)
-  'DUKE-ILL':  4,   // Illinois at Duke, Tue 11/17
-  'ARK-IU':    4,   // Arkansas vs Indiana, Tue 11/17 (MSG)
-  'ARIZ-CONN': 4,   // UConn at Arizona, Wed 11/18
-  'ARK-MSU':   4,   // Arkansas vs Michigan State, Thu 11/26 (Detroit)
+  'ARK-MSU':   4,   // Arkansas vs Michigan State, Thu 11/26 (Detroit) — 2 lists
+  'DUKE-FLA':  4,   // Duke at Florida, Tue 12/1 (ACC/SEC Challenge) — 2 lists
+  'CONN-ILL':  4,   // UConn vs Illinois, Fri 12/4 (Chicago) — 2 lists
+  'ARIZ-SJU':  4,   // Arizona vs St. John's, Sat 12/5 (MSG) — 2 lists
 };
 
 // Live playoff-SEEDING race, separate from the standings signal elsewhere in
@@ -268,27 +261,27 @@ const PLAYOFF_RACE = {
 // actually plays out — search "[league] power rankings" for the current
 // week (ESPN, Sportsnaut, theScore all publish one) and replace the list.
 const TEAM_QUALITY = {
-  nfl: { // Consensus of ESPN (Nov 10), ClutchPoints (Nov 9) and Jaguars.com/Oehser (Nov 10) Week 10 Power Rankings, 2026 — 32 teams. SportsBrackets' Week 10 list was a stale 2025 list, skipped.
-    BUF:1, SF:2, JAX:3, CHI:4, DEN:5, KC:6, MIN:7, DET:8, CIN:9, SEA:10,
-    GB:11, PIT:12, LAR:13, NYG:14, NE:15, CLE:16, HOU:17, TB:18, LV:19, BAL:20,
-    DAL:21, CAR:22, NO:23, ATL:24, ARI:25, WSH:26, PHI:27, NYJ:28, IND:29, TEN:30,
-    MIA:31, LAC:32,
+  nfl: { // Yahoo Sports Power Rankings (Frank Schwab), after Week 11 (Nov 24, 2026) — 32 teams.
+    SF:1, BUF:2, CHI:3, JAX:4, KC:5, DEN:6, CIN:7, DET:8, MIN:9, SEA:10,
+    LAR:11, GB:12, NYG:13, CLE:14, CAR:15, PIT:16, HOU:17, WSH:18, TB:19, DAL:20,
+    LV:21, NE:22, BAL:23, NO:24, ATL:25, PHI:26, NYJ:27, ARI:28, IND:29, MIA:30,
+    TEN:31, LAC:32,
   },
-  nba: { // ClutchPoints Power Rankings (Brett Siegel), Week 4 (Nov 9, 2026) — 30 teams. NBA.com unreachable again; ESPN hasn't posted a new edition since Nov 4.
-    PHI:1, SA:2, LAL:3, OKC:4, MIN:5, DET:6, HOU:7, BOS:8, GS:9, NY:10,
-    CLE:11, POR:12, DEN:13, ATL:14, MEM:15, DAL:16, TOR:17, MIA:18, WSH:19, NO:20,
-    PHX:21, IND:22, ORL:23, CHA:24, LAC:25, BKN:26, SAC:27, UTAH:28, CHI:29, MIL:30,
+  nba: { // ESPN Power Rankings (Thanksgiving edition), Nov 25, 2026 — 30 teams.
+    SA:1, LAL:2, PHI:3, MIN:4, HOU:5, NY:6, MIA:7, BOS:8, DEN:9, MEM:10,
+    ATL:11, DET:12, POR:13, OKC:14, DAL:15, CLE:16, PHX:17, GS:18, ORL:19, WSH:20,
+    TOR:21, IND:22, CHI:23, LAC:24, CHA:25, NO:26, UTAH:27, BKN:28, SAC:29, MIL:30,
   },
   mlb: { // MLB.com Power Rankings, final regular-season edition (Sept 21, 2026) — 30 teams
     MIL:1, LAD:2, TB:3, ATL:4, NYY:5, CHC:6, BOS:7, SD:8, PHI:9, CLE:10,
     CHW:11, TEX:12, ARI:13, HOU:14, TOR:15, PIT:16, BAL:17, MIA:18, DET:19, STL:20,
     WSH:21, SEA:22, NYM:23, MIN:24, CIN:25, KC:26, SF:27, LAA:28, ATH:29, COL:30,
   },
-  nhl: { // The Hockey News Power Rankings (Jason Chen), Nov 11, 2026 — 32 teams. THN updates every Wednesday.
-    CAR:1, BOS:2, MIN:3, EDM:4, NJ:5, MTL:6, DAL:7, COL:8, TB:9, VGK:10,
-    UTAH:11, WSH:12, FLA:13, OTT:14, BUF:15, NSH:16, ANA:17, NYR:18, SEA:19, NYI:20,
-    WPG:21, STL:22, TOR:23, CGY:24, CBJ:25, DET:26, PIT:27, LA:28, PHI:29, SJ:30,
-    CHI:31, VAN:32,
+  nhl: { // The Hockey News Power Rankings (Jason Chen), Nov 18, 2026 — 32 teams. THN updates every Wednesday (Nov 25 edition not posted yet).
+    CAR:1, MIN:2, EDM:3, NJ:4, DAL:5, COL:6, MTL:7, TB:8, BOS:9, OTT:10,
+    FLA:11, NSH:12, VGK:13, NYR:14, NYI:15, WPG:16, WSH:17, STL:18, ANA:19, UTAH:20,
+    SEA:21, BUF:22, CGY:23, PIT:24, PHI:25, SJ:26, DET:27, TOR:28, LA:29, CBJ:30,
+    VAN:31, CHI:32,
   },
 };
 
