@@ -342,8 +342,22 @@ function loadWatchlist(){
 }
 function saveWatchlist(){ try{ localStorage.setItem('whatsOn.watchlist', JSON.stringify([...watchlist])); }catch(e){} }
 
+// Sort toggle (Nov 27): 'rating' (default, highest first) or 'time' (earliest start first,
+// rating breaks ties). Saved per device. Applies to Live, Coming up and Final; sections stay the same.
+let sortMode = 'rating';
+try{ if(localStorage.getItem('whatsOn.sort')==='time') sortMode = 'time'; }catch(e){}
 function renderChips(){
   const box = document.getElementById('chips'); box.innerHTML='';
+  const sortBtn = document.createElement('button');
+  sortBtn.className = 'chip bulk';
+  sortBtn.textContent = sortMode==='time' ? 'Sort: Start time' : 'Sort: Rating';
+  sortBtn.setAttribute('aria-label', 'Change sort order, currently ' + sortBtn.textContent.slice(6));
+  sortBtn.onclick = ()=>{
+    sortMode = sortMode==='time' ? 'rating' : 'time';
+    try{ localStorage.setItem('whatsOn.sort', sortMode); }catch(e){}
+    renderChips(); if(lastGames) renderList(lastGames);
+  };
+  box.appendChild(sortBtn);
   // Bulk buttons first, so they're visible without scrolling the chip row.
   const bulk = (label, pick)=>{
     const b = document.createElement('button');
@@ -1271,7 +1285,11 @@ const expandedGames = new Set(); // game ids currently showing their breakdown â
 function renderList(games){
   const list = document.getElementById('list');
   const errs = games.filter(g=>g.err).map(g=>SPORTS[g.err].name);
-  const by = s=>games.filter(g=>!g.err&&g.state===s).sort((a,b)=>b.r-a.r);
+  const startMs = g => new Date(g.ev.date).getTime() || 0;
+  const cmp = sortMode==='time'
+    ? (a,b)=>(startMs(a)-startMs(b)) || (b.r-a.r)
+    : (a,b)=>b.r-a.r;
+  const by = s=>games.filter(g=>!g.err&&g.state===s).sort(cmp);
   let html='';
   const sec=(title,arr)=>{ if(arr.length) html += `<h2>${title}</h2>` + arr.map(card).join(''); };
 
