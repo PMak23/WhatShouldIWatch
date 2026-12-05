@@ -757,6 +757,18 @@ function rate(key, ev){
       if(semiNote) ctx += W.semifinal;
     }
   }
+  // Name the title game on the card ("Big 12 Championship", "AFC Championship"), read from
+  // ESPN's game note. Display only, no rating change. Sponsor names are trimmed off the
+  // front ("Edward Jones Big 12 Championship" -> "Big 12 Championship"). National title
+  // games are already labeled by the playoff block above, so they're skipped here.
+  let titleLabel = '';
+  const titleHead = (c.notes||[]).map(n=>n.headline||'').find(h=>/\bchampionship\b/i.test(h) && !/national championship/i.test(h));
+  if(titleHead){
+    titleLabel = titleHead.split(' - ')[0].trim();
+    const conf = /\b(ACC|SEC|Big Ten|Big 12|Big East|Big Sky|Big South|Big West|Pac-12|Mountain West|MAC|Sun Belt|American|Conference USA|C-USA|AFC|NFC|CAA|Missouri Valley|MVFC|Ivy|Southland|SWAC|MEAC|Patriot|Pioneer|Ohio Valley|Southern|WAC|UAC|NEC|Atlantic 10|A-10|West Coast|WCC|Horizon|Summit|America East|ASUN|MAAC)\b/.exec(titleLabel);
+    if(conf) titleLabel = titleLabel.slice(conf.index);
+    const pi = why.indexOf('Playoffs'); if(pi>=0) why.splice(pi,1); // "AFC Championship" already says it
+  }
   // ESPN tags each league's blanket out-of-market streaming package as "national"
   // on every game, which isn't meaningful — ignore those entirely.
   const IGNORE_NETS = ['MLB.TV'];
@@ -1079,7 +1091,7 @@ function rate(key, ev){
   const stakes01 = Math.max(clamp((ctx - W.stakesFloor) / W.stakesRange, 0, 1), importanceFloor/10);
   return { r: clamp(Math.round(Math.min(shown,qCap)*10)/10,1,10),
     comp: Math.round(comp01*100)/10, drama: Math.round(drama01*100)/10, stakes: Math.round(stakes01*100)/10,
-    state, home, away, hs, as, st, nets, isNational, why: why.slice(0,3), ev, key, line: lineText(state==='pre' ? o : (pregameOdds[ev.id] || o), key, home, away) };
+    state, home, away, hs, as, st, nets, isNational, why: (titleLabel ? [titleLabel, ...why.filter(x=>x!==titleLabel)] : why).slice(0,3), ev, key, line: lineText(state==='pre' ? o : (pregameOdds[ev.id] || o), key, home, away) };
 }
 
 // Pregame line shown on each card (Nov 14). Upcoming games show the current line;
