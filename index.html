@@ -751,7 +751,11 @@ function rate(key, ev){
   const isPost = !!(ev.season && ev.season.type === 3);
   let importanceFloor = 0; // 0..10, set below for elimination / winner-take-all games
   if(ev.season && ev.season.type === 1){ ctx += W.preseason; why.push('Preseason'); }
-  if(isPost){
+  // ESPN marks every CFB bowl as postseason, so for CFB the playoff boost and "Playoffs" tag
+  // only go to real College Football Playoff games, read from ESPN's game note (Dec 10).
+  // isPost itself still covers all bowls, which keeps regular-season race math out of them.
+  const isPlayoff = isPost && (key!=='cfb' || (c.notes||[]).some(n=>/college football playoff|\bCFP\b|national championship/i.test(n.headline||'')));
+  if(isPlayoff){
     ctx += W.playoff;
     // Series context from ESPN (best-of-3/5/7). Single-game rounds (NFL) have
     // no series data and are unaffected.
