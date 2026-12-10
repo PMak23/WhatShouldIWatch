@@ -196,39 +196,68 @@ const SPORTS = { // MLB interest lowered 0.1 -> -0.5 on Sept 26 (baseball moneyl
 };
 const DEFAULT_ON = ['nfl','cfb','mlb'];
 
-// Update this by hand once a week. Conference championship week (Dec 4-5, 2026) comes straight from
-// Covers' "Conference Championship Predictions: Watchability Ratings" (updated Dec 3) — its X/5 rating is used as-is.
+// Update this by hand once a week. Bowl season (Dec 12, 2026 - Jan 2, 2027): Covers hasn't posted 1-5 bowl ratings,
+// so this is College Sports Wire/USA TODAY's bowl watchability ranking (Matt Zemek, Dec 7) put on our scale:
+// top two CFP first-round games = 5, other two = 4, #7-10 = 4, #11-25 = 3, #26-34 = 2, #35-42 = 1 (#1-6 are later CFP rounds).
+// Army-Navy (12/12) isn't on that list, so it's neutral. CFP quarterfinals get added once the opponents are set.
 // Key = both teams' abbreviations AS SHOWN IN THIS APP, sorted alphabetically,
 // joined with a dash, so it doesn't matter who's home/away.
 // Scale: 5 = must-watch, 3 = average (no effect), 1 = skip it.
 // Keys = both ESPN abbreviations, sorted A-Z, joined by '-'. Use ESPN's exact codes
 // (TA&M not TXAM, MIZ not MIZZ, NCSU not NCST, IU/NU, BOIS) or the entry silently does nothing.
 const WATCHABILITY = {
-  'TTU-UTAH':  5,   // Texas Tech vs Utah, Big 12 title (Fri)
-  'MIA-WAKE':  5,   // Wake Forest vs Miami, ACC title
-  'IU-UCLA':   4,   // UCLA vs Indiana, Big Ten title
-  'TEX-UGA':   4,   // Texas vs Georgia, SEC title
-  'NDSU-UNM':  4,   // North Dakota State at New Mexico, MW title (Fri)
-  'BUFF-TOL':  3,   // Toledo vs Buffalo, MAC title
-  'GASO-LT':   3,   // Louisiana Tech at Georgia Southern, Sun Belt title (Fri)
-  'UNT-UTSA':  3,   // North Texas at UTSA, American title
-  'JXST-LIB':  3,   // Jacksonville State at Liberty, CUSA title (Fri)
-  'BOIS-SDSU': 3,   // San Diego State at Boise State, Pac-12 title (Fri)
+  'MIA-TTU':   5,   // CFP: Texas Tech at Miami, Sat 12/19
+  'BYU-IU':    5,   // CFP: Indiana at BYU, Fri 12/18
+  'IOWA-TENN': 4,   // CFP: Iowa at Tennessee, Sat 12/19
+  'BOIS-TEX':  4,   // CFP: Boise State at Texas, Sat 12/19
+  'MISS-USC':  4,   // Las Vegas Bowl 12/31 — #7
+  'HOU-ORE':   4,   // Alamo Bowl 12/29 — #8
+  'FLA-NEB':   4,   // ReliaQuest Bowl 12/31 — #9
+  'AUB-LOU':   4,   // Gator Bowl 12/30 — #10
+  'CLEM-OKST': 3,   // Pop-Tarts Bowl 12/29 — #11
+  'NDSU-OHIO': 3,   // Arizona Bowl 1/2 — #12
+  'OU-WIS':    3,   // Citrus Bowl 1/2 — #13
+  'ARIZ-DUKE': 3,   // Holiday Bowl 12/28 — #14
+  'ILL-UNC':   3,   // Duke's Mayo Bowl 12/26 — #15
+  'SMU-UCLA':  3,   // Sun Bowl 12/31 — #16
+  'JMU-PITT':  3,   // Fenway Bowl 12/26 — #17
+  'NU-UVA':    3,   // Pinstripe Bowl 12/26 — #18
+  'LIB-UNM':   3,   // Frisco Bowl 12/23 — #19
+  'AFA-UTSA':  3,   // Armed Forces Bowl 12/23 — #20
+  'ASU-WASH':  3,   // Independence Bowl 12/22 — #21
+  'ORST-STAN': 3,   // Poinsettia Bowl 12/23 — #22
+  'SDSU-UNLV': 3,   // Hawaii Bowl 12/24 — #23
+  'GASO-TOL':  3,   // Cure Bowl 12/22 — #24
+  'BUFF-UNT':  3,   // Frisco Football Classic 12/15 — #25
+  'ARMY-VT':   2,   // Military Bowl 12/28 — #26
+  'ISU-LSU':   2,   // Liberty Bowl 1/2 — #27
+  'LT-MEM':    2,   // First Responder Bowl 1/2 — #28
+  'BAY-MIZ':   2,   // Texas Bowl 12/31 — #29
+  'PSU-UK':    2,   // Music City Bowl 12/30 — #30
+  'ECU-SC':    2,   // Birmingham Bowl 12/29 — #31
+  'MINN-UCF':  2,   // Cactus Bowl 12/26 — #32
+  'JXST-UL':   2,   // New Orleans Bowl 12/23 — #33
+  'TXST-WMU':  2,   // Potato Bowl 12/21 — #34
+  'CONN-FAU':  1,   // Boca Raton Bowl 12/18 — #35
+  'ALA-CIN':   1,   // Gasparilla Bowl 12/18 — #37
+  'CMU-MRSH':  1,   // 68 Ventures Bowl 12/26 — #38
+  'TULN-WYO':  1,   // New Mexico Bowl 12/24 — #39
+  'APP-MTSU':  1,   // Myrtle Beach Bowl 12/21 — #40
+  'DEL-M-OH':  1,   // Puerto Rico Bowl 12/22 — #41
+  'FRES-USA':  1,   // San Juan Bowl 12/16 — #42
 };
 
 // College basketball version of the list above, CBB games only. No outlet rates CBB
-// games 1-5, so this is built from expert must-watch lists. Rebuilt Dec 4, 2026 from: ESPN's 14 can't-miss
-// December games, NCAA.com's 24-games Advent calendar, Yahoo/Big East Blog's Week 5 what-to-watch,
-// a Dec 5-6 weekend TV highlights list, and NetNewsLedger's December guide. On 3+ lists = 5,
-// on 2 lists = 4, on 1 list = left off (neutral). Covers through Dec 8. Refresh weekly; remove games once played. Same key rules (ESPN codes, A-Z).
+// games 1-5, so this is built from expert must-watch lists. Rebuilt Dec 10, 2026 from: ESPN's 14 can't-miss
+// December games, Yahoo's AP-poll games to watch, Yahoo/Big East Blog's Week 6 what-to-watch, Ball Exclusives'
+// what-to-watch, and JoongAng's Dec 10-14 games to watch. On 3+ lists = 5,
+// on 2 lists = 4, on 1 list = left off (neutral). Covers Dec 12-13. Refresh weekly; remove games once played. Same key rules (ESPN codes, A-Z).
 const CBB_WATCHABILITY = {
-  'CONN-ILL':  5,   // UConn vs Illinois, Fri 12/4 (Chicago) — 3 lists
-  'ARIZ-SJU':  5,   // Arizona at St. John's, Sat 12/5 (MSG) — 3 lists
-  'ALA-HOU':   5,   // Alabama vs Houston, Tue 12/8 (Jimmy V, MSG) — 3 lists
-  'CIN-XAV':   4,   // Xavier at Cincinnati, Sat 12/5 (Crosstown Shootout) — 2 lists
-  'CREI-NEB':  4,   // Nebraska at Creighton, Sat 12/5 — 2 lists
-  'MARQ-WIS':  4,   // Wisconsin at Marquette, Sat 12/5 — 2 lists
-  'KU-MIZ':    4,   // Kansas vs Missouri, Sun 12/6 (Kansas City) — 2 lists
+  'CONN-KU':   5,   // Kansas at UConn, Sat 12/12 — 4 lists
+  'MIA-TEX':   5,   // Miami vs Texas, Sat 12/12 (Houston) — 3 lists
+  'HOU-LSU':   5,   // LSU at Houston, Sun 12/13 — 3 lists
+  'ALA-SJU':   4,   // St. John's vs Alabama, Sat 12/12 (Birmingham) — 2 lists
+  'LOU-UK':    4,   // Louisville at Kentucky, Sat 12/12 — 2 lists
 };
 
 // Live playoff-SEEDING race, separate from the standings signal elsewhere in
@@ -252,27 +281,27 @@ const PLAYOFF_RACE = {
 // actually plays out — search "[league] power rankings" for the current
 // week (ESPN, Sportsnaut, theScore all publish one) and replace the list.
 const TEAM_QUALITY = {
-  nfl: { // SB Nation Power Rankings (RJ Ochoa, on Yahoo), Week 13, Dec 1, 2026 — 32 teams.
-    SF:1, BUF:2, CHI:3, JAX:4, CIN:5, DET:6, LAR:7, DEN:8, KC:9, MIN:10,
-    NYG:11, GB:12, HOU:13, SEA:14, PIT:15, CAR:16, NE:17, WSH:18, LV:19, CLE:20,
-    DAL:21, TB:22, PHI:23, ATL:24, BAL:25, NYJ:26, IND:27, MIA:28, NO:29, ARI:30,
-    TEN:31, LAC:32,
+  nfl: { // Week 14 consensus (Dec 7-8, 2026): average of FOX Sports, SI (Conor Orr) and ClutchPoints — 32 teams.
+    SF:1, CHI:2, BUF:3, KC:4, MIN:5, DET:6, JAX:7, SEA:8, DEN:9, NYG:10,
+    CIN:11, LAR:12, CLE:13, GB:14, PIT:15, NE:16, CAR:17, LV:18, HOU:19, TB:20,
+    WSH:21, PHI:22, DAL:23, BAL:24, NYJ:25, ARI:26, ATL:27, NO:28, TEN:29, IND:30,
+    MIA:31, LAC:32,
   },
-  nba: { // ESPN Power Rankings, Dec 2, 2026 — 30 teams.
-    SA:1, HOU:2, LAL:3, PHI:4, MIN:5, POR:6, MEM:7, ATL:8, MIA:9, DET:10,
-    NY:11, BOS:12, DAL:13, DEN:14, OKC:15, GS:16, ORL:17, CLE:18, PHX:19, TOR:20,
-    CHI:21, WSH:22, NO:23, IND:24, CHA:25, UTAH:26, BKN:27, LAC:28, MIL:29, SAC:30,
+  nba: { // ESPN Power Rankings, Dec 9, 2026 — 30 teams.
+    SA:1, HOU:2, LAL:3, PHI:4, MIN:5, BOS:6, MEM:7, MIA:8, POR:9, ATL:10,
+    DET:11, DEN:12, DAL:13, NY:14, ORL:15, GS:16, OKC:17, CLE:18, PHX:19, TOR:20,
+    IND:21, CHI:22, WSH:23, NO:24, UTAH:25, BKN:26, CHA:27, LAC:28, MIL:29, SAC:30,
   },
   mlb: { // MLB.com Power Rankings, final regular-season edition (Sept 21, 2026) — 30 teams
     MIL:1, LAD:2, TB:3, ATL:4, NYY:5, CHC:6, BOS:7, SD:8, PHI:9, CLE:10,
     CHW:11, TEX:12, ARI:13, HOU:14, TOR:15, PIT:16, BAL:17, MIA:18, DET:19, STL:20,
     WSH:21, SEA:22, NYM:23, MIN:24, CIN:25, KC:26, SF:27, LAA:28, ATH:29, COL:30,
   },
-  nhl: { // The Hockey News Power Rankings (Jason Chen), Dec 2, 2026 — 32 teams. THN updates every Wednesday.
-    CAR:1, NJ:2, COL:3, MIN:4, DAL:5, EDM:6, TB:7, FLA:8, OTT:9, VGK:10,
-    UTAH:11, MTL:12, BOS:13, NSH:14, STL:15, WPG:16, NYI:17, NYR:18, WSH:19, BUF:20,
-    SEA:21, LA:22, CHI:23, CGY:24, DET:25, ANA:26, SJ:27, TOR:28, PHI:29, CBJ:30,
-    PIT:31, VAN:32,
+  nhl: { // The Hockey News Power Rankings (Jason Chen), Dec 9, 2026 — 32 teams. THN updates every Wednesday. Utah = UTA here (ESPN's NHL scoreboard code; NBA uses UTAH).
+    CAR:1, NJ:2, EDM:3, COL:4, MIN:5, DAL:6, FLA:7, OTT:8, VGK:9, TB:10,
+    STL:11, UTA:12, MTL:13, BOS:14, NSH:15, WSH:16, WPG:17, NYI:18, LA:19, BUF:20,
+    NYR:21, CBJ:22, ANA:23, SJ:24, SEA:25, TOR:26, CGY:27, PIT:28, CHI:29, DET:30,
+    PHI:31, VAN:32,
   },
 };
 
