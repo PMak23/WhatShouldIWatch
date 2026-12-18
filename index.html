@@ -199,7 +199,7 @@ const DEFAULT_ON = ['nfl','cfb','mlb'];
 // Update this by hand once a week. Bowl season (Dec 12, 2026 - Jan 2, 2027): Covers hasn't posted 1-5 bowl ratings,
 // so this is College Sports Wire/USA TODAY's bowl watchability ranking (Matt Zemek, Dec 7) put on our scale:
 // top two CFP first-round games = 5, other two = 4, #7-10 = 4, #11-25 = 3, #26-34 = 2, #35-42 = 1 (#1-6 are later CFP rounds).
-// Army-Navy (12/12) isn't on that list, so it's neutral. CFP quarterfinals get added once the opponents are set.
+// Pruned Dec 17: games already played (through 12/16) removed. CFP quarterfinals get added once the opponents are set.
 // Key = both teams' abbreviations AS SHOWN IN THIS APP, sorted alphabetically,
 // joined with a dash, so it doesn't matter who's home/away.
 // Scale: 5 = must-watch, 3 = average (no effect), 1 = skip it.
@@ -228,7 +228,6 @@ const WATCHABILITY = {
   'ORST-STAN': 3,   // Poinsettia Bowl 12/23 — #22
   'SDSU-UNLV': 3,   // Hawaii Bowl 12/24 — #23
   'GASO-TOL':  3,   // Cure Bowl 12/22 — #24
-  'BUFF-UNT':  3,   // Frisco Football Classic 12/15 — #25
   'ARMY-VT':   2,   // Military Bowl 12/28 — #26
   'ISU-LSU':   2,   // Liberty Bowl 1/2 — #27
   'LT-MEM':    2,   // First Responder Bowl 1/2 — #28
@@ -244,20 +243,21 @@ const WATCHABILITY = {
   'TULN-WYO':  1,   // New Mexico Bowl 12/24 — #39
   'APP-MTSU':  1,   // Myrtle Beach Bowl 12/21 — #40
   'DEL-M-OH':  1,   // Puerto Rico Bowl 12/22 — #41
-  'FRES-USA':  1,   // San Juan Bowl 12/16 — #42
 };
 
 // College basketball version of the list above, CBB games only. No outlet rates CBB
-// games 1-5, so this is built from expert must-watch lists. Rebuilt Dec 10, 2026 from: ESPN's 14 can't-miss
-// December games, Yahoo's AP-poll games to watch, Yahoo/Big East Blog's Week 6 what-to-watch, Ball Exclusives'
-// what-to-watch, and JoongAng's Dec 10-14 games to watch. On 3+ lists = 5,
-// on 2 lists = 4, on 1 list = left off (neutral). Covers Dec 12-13. Refresh weekly; remove games once played. Same key rules (ESPN codes, A-Z).
+// games 1-5, so this is built from expert must-watch lists. Rebuilt Dec 17, 2026 (games Dec 18-21) from:
+// Ball Exclusives' games to watch before Christmas, Baltimore Sports and Life's holiday board,
+// Last Word on Sports' Big Ten games of the week, and NCAA.com's Advent calendar. On 3+ lists = 5,
+// on 2 lists = 4, on 1 list = left off (neutral). Refresh weekly; remove games once played. Same key rules (ESPN codes, A-Z).
 const CBB_WATCHABILITY = {
-  'CONN-KU':   5,   // Kansas at UConn, Sat 12/12 — 4 lists
-  'MIA-TEX':   5,   // Miami vs Texas, Sat 12/12 (Houston) — 3 lists
-  'HOU-LSU':   5,   // LSU at Houston, Sun 12/13 — 3 lists
-  'ALA-SJU':   4,   // St. John's vs Alabama, Sat 12/12 (Birmingham) — 2 lists
-  'LOU-UK':    4,   // Louisville at Kentucky, Sat 12/12 — 2 lists
+  'KU-OSU':    5,   // Kansas vs Ohio State, Sat 12/19 (MSG) — 3 lists
+  'CONN-UVA':  5,   // Virginia vs UConn, Sun 12/20 (MSG) — 3 lists
+  'GONZ-MSU':  4,   // Gonzaga vs Michigan State, Sat 12/19 (Palm Springs) — 2 lists
+  'ARIZ-ARK':  4,   // Arkansas vs Arizona, Sat 12/19 — 2 lists
+  'IU-MIZ':    4,   // Missouri at Indiana, Fri 12/18 — 2 lists
+  'ILL-MIZ':   4,   // Illinois vs Missouri (Braggin' Rights), Sun 12/20 — 2 lists
+  'DUKE-TTU':  4,   // Texas Tech vs Duke, Mon 12/21 (MSG) — 2 lists
 };
 
 // Live playoff-SEEDING race, separate from the standings signal elsewhere in
@@ -281,27 +281,27 @@ const PLAYOFF_RACE = {
 // actually plays out — search "[league] power rankings" for the current
 // week (ESPN, Sportsnaut, theScore all publish one) and replace the list.
 const TEAM_QUALITY = {
-  nfl: { // Week 14 consensus (Dec 7-8, 2026): average of FOX Sports, SI (Conor Orr) and ClutchPoints — 32 teams.
-    SF:1, CHI:2, BUF:3, KC:4, MIN:5, DET:6, JAX:7, SEA:8, DEN:9, NYG:10,
-    CIN:11, LAR:12, CLE:13, GB:14, PIT:15, NE:16, CAR:17, LV:18, HOU:19, TB:20,
-    WSH:21, PHI:22, DAL:23, BAL:24, NYJ:25, ARI:26, ATL:27, NO:28, TEN:29, IND:30,
-    MIA:31, LAC:32,
+  nfl: { // Week 15 consensus (Dec 14-15, 2026): average of FOX Sports, SI (Conor Orr) and ClutchPoints — 32 teams.
+    SF:1, BUF:2, CHI:3, DET:4, MIN:5, SEA:6, CIN:7, JAX:8, KC:9, DEN:10,
+    CLE:11, NYG:12, GB:13, LAR:14, CAR:15, PIT:16, NE:17, WSH:18, TB:19, DAL:20,
+    HOU:21, LV:22, NYJ:23, BAL:24, IND:25, PHI:26, NO:27, TEN:28, ARI:29, ATL:30,
+    LAC:31, MIA:32,
   },
-  nba: { // ESPN Power Rankings, Dec 9, 2026 — 30 teams.
-    SA:1, HOU:2, LAL:3, PHI:4, MIN:5, BOS:6, MEM:7, MIA:8, POR:9, ATL:10,
-    DET:11, DEN:12, DAL:13, NY:14, ORL:15, GS:16, OKC:17, CLE:18, PHX:19, TOR:20,
-    IND:21, CHI:22, WSH:23, NO:24, UTAH:25, BKN:26, CHA:27, LAC:28, MIL:29, SAC:30,
+  nba: { // ESPN Power Rankings, Dec 16, 2026 — 30 teams.
+    SA:1, BOS:2, HOU:3, LAL:4, MIN:5, MIA:6, MEM:7, PHI:8, DET:9, ATL:10,
+    POR:11, GS:12, DAL:13, NY:14, DEN:15, ORL:16, OKC:17, TOR:18, PHX:19, IND:20,
+    CLE:21, CHI:22, BKN:23, NO:24, WSH:25, UTAH:26, CHA:27, LAC:28, MIL:29, SAC:30,
   },
   mlb: { // MLB.com Power Rankings, final regular-season edition (Sept 21, 2026) — 30 teams
     MIL:1, LAD:2, TB:3, ATL:4, NYY:5, CHC:6, BOS:7, SD:8, PHI:9, CLE:10,
     CHW:11, TEX:12, ARI:13, HOU:14, TOR:15, PIT:16, BAL:17, MIA:18, DET:19, STL:20,
     WSH:21, SEA:22, NYM:23, MIN:24, CIN:25, KC:26, SF:27, LAA:28, ATH:29, COL:30,
   },
-  nhl: { // The Hockey News Power Rankings (Jason Chen), Dec 9, 2026 — 32 teams. THN updates every Wednesday. Utah = UTA here (ESPN's NHL scoreboard code; NBA uses UTAH).
-    CAR:1, NJ:2, EDM:3, COL:4, MIN:5, DAL:6, FLA:7, OTT:8, VGK:9, TB:10,
-    STL:11, UTA:12, MTL:13, BOS:14, NSH:15, WSH:16, WPG:17, NYI:18, LA:19, BUF:20,
-    NYR:21, CBJ:22, ANA:23, SJ:24, SEA:25, TOR:26, CGY:27, PIT:28, CHI:29, DET:30,
-    PHI:31, VAN:32,
+  nhl: { // The Hockey News Power Rankings (Jason Chen), Dec 16, 2026 — 32 teams. THN updates every Wednesday. Utah = UTA here (ESPN's NHL scoreboard code; NBA uses UTAH).
+    CAR:1, NJ:2, EDM:3, MIN:4, DAL:5, OTT:6, FLA:7, COL:8, UTA:9, VGK:10,
+    MTL:11, BOS:12, TB:13, WSH:14, STL:15, WPG:16, BUF:17, NYR:18, NSH:19, NYI:20,
+    ANA:21, SJ:22, SEA:23, LA:24, PIT:25, CBJ:26, TOR:27, PHI:28, CGY:29, DET:30,
+    VAN:31, CHI:32,
   },
 };
 
