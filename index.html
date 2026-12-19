@@ -51,6 +51,8 @@
   .chip:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
   .chip.bulk{background:none;border:1px solid var(--line);color:var(--ink-2);padding:7px 12px}
   .chip.bulk:hover{color:var(--ink)}
+  .dates{padding-bottom:4px}
+  .chip.date{padding:6px 12px;font-size:13px}
   .chip-sep{flex:0 0 1px;background:var(--line);margin:4px 2px}
   h2{margin:14px 16px 6px;font-size:13px;font-weight:600;color:var(--ink-3)}
   h3.day{margin:10px 16px 4px;font-size:12px;font-weight:600;color:var(--ink-3);opacity:.75}
@@ -100,6 +102,7 @@
   <h1>What's On</h1>
   <span id="updated"></span>
 </header>
+<div class="chips dates" id="dates"></div>
 <div class="chips" id="chips"></div>
 <main id="list"></main>
 <footer>Ratings 1 to 10. Based on how close it is, time left, odds, upsets, playoffs and national TV. Refreshes every 30 seconds.</footer>
@@ -396,6 +399,40 @@ function renderChips(){
   }
 }
 
+// Date picker (Dec 18): Today = live mode (unchanged). Picking a later day loads
+// that day's slate with pregame ratings. Always opens on Today; if the app is left
+// open past midnight, a picked day that has become today drops back to Today.
+const DATE_DAYS = 7; // Today + next 6 days
+let viewDate = null; // null = Today, else local midnight of the picked day
+let dateChipsFor = '';
+const ymdOf = d => d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0');
+const startOfDay = d => { const x = new Date(d); x.setHours(0,0,0,0); return x; };
+function viewLabel(){
+  if(!viewDate) return 'today';
+  const t = startOfDay(new Date()); t.setDate(t.getDate()+1);
+  return viewDate.getTime()===t.getTime() ? 'tomorrow' : 'on ' + viewDate.toLocaleDateString([], {weekday:'long', month:'short', day:'numeric'});
+}
+function renderDates(){
+  const today = startOfDay(new Date());
+  if(viewDate && viewDate <= today) viewDate = null; // midnight rollover
+  const box = document.getElementById('dates'); box.innerHTML = '';
+  dateChipsFor = today.toDateString();
+  for(let i=0;i<DATE_DAYS;i++){
+    const d = new Date(today); d.setDate(today.getDate()+i);
+    const b = document.createElement('button');
+    const picked = i===0 ? !viewDate : (viewDate && viewDate.getTime()===d.getTime());
+    b.className = 'chip date' + (picked?' on':'');
+    b.textContent = i===0 ? 'Today' : i===1 ? 'Tomorrow' : d.toLocaleDateString([], {weekday:'short', month:'numeric', day:'numeric'});
+    b.onclick = ()=>{
+      viewDate = i===0 ? null : d;
+      renderDates();
+      document.getElementById('list').innerHTML = '<div class="empty">Loading…</div>';
+      schedule();
+    };
+    box.appendChild(b);
+  }
+}
+
 async function fetchEspn(path){
   try{
     const r = await fetch(ESPN + path); if(!r.ok) throw new Error(r.status); return await r.json();
@@ -472,6 +509,19 @@ async function fillPregameOdds(key, events){
 }
 async function fetchLeague(key){
   const sp = SPORTS[key];
+  if(viewDate){
+    // ESPN files games by Eastern date, so also ask for the next day and keep only
+    // games that start on the picked day in your time zone (catches late West Coast/Hawaii starts).
+    const next = new Date(viewDate); next.setDate(next.getDate()+1);
+    const withDate = (path, d) => path + (path.includes('?') ? '&' : '?') + 'dates=' + ymdOf(d);
+    const base = [sp.path, ...(sp.extraPaths||[])];
+    const results = await Promise.all(base.flatMap(pa=>[withDate(pa, viewDate), withDate(pa, next)]).map(fetchEspn));
+    const want = viewDate.toDateString(), seen = new Set(), events = [];
+    results.forEach(r => (r.events||[]).forEach(ev => {
+      if(!seen.has(ev.id) && new Date(ev.date).toDateString()===want){ seen.add(ev.id); events.push(ev); }
+    }));
+    return { events };
+  }
   const paths = [sp.path, ...(sp.extraPaths||[])];
   // Daily leagues: ESPN's default scoreboard keeps showing yesterday until well
   // after midnight, so also ask for today's date (your local date) explicitly.
@@ -1361,7 +1411,7 @@ function renderList(games){
     });
   }
   if(errs.length) html += `<div class="err">Couldn't load ${errs.join(', ')}. Try again in a minute.</div>`;
-  if(!html) html = '<div class="empty">No games today for the sports you picked.</div>';
+  if(!html) html = `<div class="empty">No games ${viewLabel()} for the sports you picked.</div>`;
   list.innerHTML = html;
   document.getElementById('updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
   renderWatchlist(games);
@@ -1380,12 +1430,16 @@ function renderWatchlist(games){
 async function refresh(){
   const list = document.getElementById('list');
   if(!on.length){ list.innerHTML='<div class="empty">Pick a sport above to see what\'s worth watching.</div>'; return; }
+  if(dateChipsFor !== new Date().toDateString()) renderDates(); // new day: rebuild the date row
+  const forDate = viewDate;
   on.forEach(k=>{ loadStandings(k); if(k==='cfb') loadCfp(); }); // fire-and-forget, cached after first success/failure
   const results = await Promise.all(on.map(async k=>{
     try{ const j = await fetchLeague(k); await fillPregameOdds(k, j.events||[]); return (j.events||[]).map(ev=>rate(k,ev)); }
     catch(e){ return [{err:k}]; }
   }));
+  if(forDate !== viewDate) return; // you switched days while this was loading
   lastGames = results.flat();
+  if(viewDate){ renderList(lastGames); return; } // other days: no live games, and leave Today's heat history alone
   trackHeat(lastGames);
   renderList(lastGames);
   // First look at a live game: backfill its 15-min-ago rating from play-by-play, then re-render.
@@ -1416,9 +1470,9 @@ document.body.addEventListener('click', e=>{
   if(expandedGames.has(id)) expandedGames.delete(id); else expandedGames.add(id);
   renderList(lastGames);
 });
-function schedule(){ clearInterval(timer); if(!document.hidden){ refresh(); timer=setInterval(refresh,30000); } }
+function schedule(){ clearInterval(timer); if(!document.hidden){ refresh(); timer=setInterval(refresh, viewDate ? 5*60e3 : 30000); } } // other days: lines only, every 5 min
 document.addEventListener('visibilitychange', schedule);
-renderChips(); schedule();
+renderDates(); renderChips(); schedule();
 </script>
 <script data-goatcounter="https://whatson.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
