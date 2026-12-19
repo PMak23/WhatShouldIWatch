@@ -165,6 +165,7 @@ const W = {
   top10: 0.3,         // a top-10 team is playing (college)
   top10Showdown: 0.6, // ADDITIONAL, on top of rankedBoth — both teams top-10 specifically
   rankedTrailing: 2.0, // max bonus for a ranked team currently behind — scaled by rank AND how close the game still is
+  divShowdown: 0.35,   // (added Dec 18) NFL: added to a game's Importance signal (0-1) when both teams are in the same division with 10%+ division odds each
   standings: 2.0,      // max swing from combined record vs .500 (both bad = down, both good = up)
   watchability: 1.5,   // max swing from the WATCHABILITY list below (5=marquee, 1=skip)
   teamWatch: 1.5,       // max swing from TEAM_QUALITY (both teams' brand/power ranking)
@@ -550,6 +551,13 @@ async function fetchLeague(key){
 // standings don't need 30-second refreshes like scores do.
 // undefined = not yet attempted, null = attempted and unavailable (falls back to win% proxy).
 const standingsCache = {};
+// Dec 18: NFL division-title odds (0..1) from ESPN FPI, plus who's in which division,
+// so a game between two division contenders is scored as the direct showdown it is.
+const divOddsCache = {};
+const NFL_DIV = {};
+[['BUF','MIA','NE','NYJ'],['BAL','CIN','CLE','PIT'],['HOU','IND','JAX','TEN'],['DEN','KC','LV','LAC'],
+ ['DAL','NYG','PHI','WSH'],['CHI','DET','GB','MIN'],['ATL','CAR','NO','TB'],['ARI','LAR','SF','SEA']]
+ .forEach((d,i)=>d.forEach(ab=>NFL_DIV[ab]=i));
 async function loadStandings(key){
   const sp = SPORTS[key];
   if(!sp.standingsPath || standingsCache[key]!==undefined) return;
@@ -625,7 +633,7 @@ function applyFpi(key, j){
   if(!cat || !Array.isArray(cat.names)) return false;
   const iP = cat.names.indexOf('probmakeplayoffs'), iD = cat.names.indexOf('probwindiv');
   if(iP<0) return false;
-  const map = {}, race = {};
+  const map = {}, race = {}, div = {};
   (j.teams||[]).forEach(t=>{
     const ab = t.team && t.team.abbreviation;
     const p = (t.categories||[]).find(c=>c.name==='projections');
@@ -633,10 +641,25 @@ function applyFpi(key, j){
     const pm = p.values[iP], pd = iD>=0 ? p.values[iD] : null;
     if(typeof pm!=='number') return;
     map[ab] = clamp((pm/100 - 0.5)*2, -1, 1);
+    if(typeof pd==='number') div[ab] = pd/100;
     race[ab] = (pm/100 >= W.raceMinPlayoffPct && typeof pd==='number') ? clamp(1 - Math.abs(pd/100 - 0.5)/0.45, 0, 1) : 0;
   });
   if(!Object.keys(map).length) return false;
-  standingsCache[key] = map; raceCache[key] = race;
+  // NFL (Dec 18): division-race tension peaks at each team's EVEN SHARE of its division,
+  // not a flat 50%. In a 3-team race (2026 NFC North: CHI 46 / MIN 32 / DET 23) an even
+  // share is ~33%, so 23% is a real contender, not a long shot. Contenders = 10%+ odds.
+  // Never scores a team LOWER than the old 50%-peak curve; a 2-team race works exactly as before.
+  if(key==='nfl'){
+    const nIn = {};
+    Object.keys(div).forEach(ab=>{ if(NFL_DIV[ab]!=null && div[ab]>=0.10) nIn[NFL_DIV[ab]] = (nIn[NFL_DIV[ab]]||0)+1; });
+    Object.keys(race).forEach(ab=>{
+      const pd = div[ab]; if(!race[ab] || pd==null || NFL_DIV[ab]==null) return;
+      const c = 1/Math.max(2, nIn[NFL_DIV[ab]]||2); // 2-team race -> 0.5 (unchanged)
+      // full credit from the even share up to 50% (leading a 3-way race is still a fight), then the old fade to 95%
+      race[ab] = pd<=c ? clamp((pd-0.05)/(c-0.05), 0, 1) : pd<=0.5 ? 1 : clamp((0.95-pd)/0.45, 0, 1);
+    });
+  }
+  standingsCache[key] = map; raceCache[key] = race; divOddsCache[key] = div;
   return true;
 }
 
@@ -906,7 +929,10 @@ function rate(key, ev){
     const twHome = tq[home.team.abbreviation], twAway = tq[away.team.abbreviation];
     if(twHome!=null && twAway!=null){
       const avgScore = (rankToScore(twHome) + rankToScore(twAway)) / 2;
-      ctx += (avgScore-3)/2 * W.teamWatch * rankMult;
+      // Dec 18: NFL power rankings are refreshed weekly, so they're current, not a preseason
+      // guess — keep them at full weight all season (other sports still ramp down to standings).
+      // Late season they had faded to 40%, so DET-MIN (4th vs 5th) barely beat CLE-NYG (11th vs 12th).
+      ctx += (avgScore-3)/2 * W.teamWatch * (key==='nfl' ? 1 : rankMult);
     }
   }
 
@@ -969,7 +995,40 @@ function rate(key, ev){
   // Postseason: every team is a playoff team, and regular-season standings /
   // race math would hand out stale "Playoff race" boosts. W.playoff + series
   // context above already cover it.
-  if(!isPost && pHome!=null && pAway!=null){
+  // NFL (Dec 18): one Importance signal per team = the BIGGER of its playoff-bubble
+  // tension or its division-race tension, both on the same season-ramped scale. Before,
+  // a team that was 96%+ to make the playoffs scored ~0 here, and the division race only
+  // counted on a smaller, un-ramped scale — so two bubble teams (CLE-NYG, 59%/71%) outrated
+  // two 10-3 division co-contenders (DET-MIN). Division showdown: same division and both
+  // teams have 10%+ division odds = the game decides it directly, so it gets a bump.
+  const nflDiv = key==='nfl' && divOddsCache.nfl;
+  let nflRaceDone = false;
+  if(nflDiv && !isPost && pHome!=null && pAway!=null){
+    const tension = p => clamp(1 - Math.abs(p-0.5)/0.45, 0, 1);
+    const ha = home.team.abbreviation, aa = away.team.abbreviation;
+    const race = raceCache.nfl || {};
+    const sH = Math.max(tension(pHome), race[ha]||0), sA = Math.max(tension(pAway), race[aa]||0);
+    let game = 0.8*Math.max(sH,sA) + 0.2*Math.min(sH,sA);
+    const dH = nflDiv[ha], dA = nflDiv[aa];
+    const showdown = NFL_DIV[ha]!=null && NFL_DIV[ha]===NFL_DIV[aa] && dH>=0.10 && dA>=0.10;
+    if(showdown) game = Math.min(1, Math.max(sH,sA) + W.divShowdown);
+    if(pHome<0.05 && pAway<0.05) game = -1; // both functionally eliminated
+    stakesCtx = game * W.standings * standMult;
+    // Dec 18: a race counts for more when the teams are good. Full credit when the two
+    // teams average top-5 in the power rankings, fading to 30% by the middle of the
+    // league (avg rank ~16). Two fringe teams fighting for a wild card (CLE-NYG, 11th/12th)
+    // were getting the same race bonus as two of the league's best (DET-MIN, 4th/5th).
+    // Positive only — the both-eliminated penalty is unchanged.
+    if(stakesCtx>0 && quality01!=null){
+      const q5 = 1-4/31, q16 = 1-15/31; // quality01 at avg rank 5 and 16
+      stakesCtx *= 0.3 + 0.7*clamp((quality01-q16)/(q5-q16), 0, 1);
+    }
+    ctx += stakesCtx;
+    if(showdown) why.unshift('Division showdown');
+    else if(game>=0.7) why.unshift(Math.max(race[ha]||0, race[aa]||0) >= Math.max(tension(pHome), tension(pAway)) ? 'Postseason race' : 'Playoff race');
+    nflRaceDone = true;
+  }
+  if(!nflRaceDone && !isPost && pHome!=null && pAway!=null){
     const alive = p => p >= 0.05;                                  // below 5% counts as functionally dead
     const tension = p => clamp(1 - Math.abs(p-0.5)/0.45, 0, 1);     // peaks at a true 50/50 race, fades to 0 by ~5%/95%
     let stakes;
@@ -996,7 +1055,7 @@ function rate(key, ev){
     return liveVal!=null ? liveVal : (handVal||0);
   };
   const raceHome = isPost ? 0 : raceFor(home.team.abbreviation), raceAway = isPost ? 0 : raceFor(away.team.abbreviation);
-  if(raceHome>0 || raceAway>0){
+  if(!nflRaceDone && (raceHome>0 || raceAway>0)){
     // Same reason as the standings boost above (team is in a playoff race), so only
     // add whatever the race boost adds BEYOND that — not both stacked.
     // One team playing for its season is enough to make the game matter, so lean
